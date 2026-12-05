@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-organizer-frontend
+  namespace: document-organizer
+  labels:
+    app: document-organizer-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: document-organizer-frontend
+  template:
+    metadata:
+      labels:
+        app: document-organizer-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: document-organizer-frontend:1.0.24
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10

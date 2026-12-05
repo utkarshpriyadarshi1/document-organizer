@@ -65,6 +65,10 @@ public class PreferenceService {
             cachedPrefs.put("folderLayout", "default");
             modified = true;
         }
+        if (!cachedPrefs.containsKey("subscriptionTier")) {
+            cachedPrefs.put("subscriptionTier", "freemium");
+            modified = true;
+        }
 
         if (modified) {
             saveToFile(cachedPrefs);
@@ -122,5 +126,9 @@ public class PreferenceService {
 
     public static String getDedupStrategy() {
         return getPreference("dedupStrategy", "sha256");
+    }
+
+    public static String getSubscriptionTier() {
+        return getPreference("subscriptionTier", "freemium");
     }
 }

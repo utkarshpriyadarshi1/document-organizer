@@ -1,0 +1,23 @@
+service: document-organizer-serverless
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  region: us-east-1
+  ecr:
+    images:
+      docorgbackend:
+        path: ../..
+        file: deployments/serverless/Dockerfile.lambda
+
+functions:
+  api:
+    image:
+      name: docorgbackend
+    memorySize: 1024
+    timeout: 30
+    environment:
+      HOME: /tmp
+      SPRING_DATASOURCE_URL: jdbc:sqlite:/tmp/.documentorganizer/file_metadata.db
+    events:
+      - httpApi: '*'

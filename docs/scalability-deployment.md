@@ -1,10 +1,10 @@
 # Scalability & Deployment Guide
 
-This document describes how to package, deploy, and scale the **Document Organizer Document Management System** across standard desktop environments, network configurations, and intranet architectures.
+This document describes how to package, deploy, and scale **Document Organizer** across native desktop platforms, mobile devices, containers, Kubernetes, cloud VMs, and serverless infrastructure.
 
 ---
 
-## Production Packaging Workflow
+## 1. Existing Native Desktop Packaging (Tauri v1.5)
 
 Document Organizer utilizes a multi-step builder script to bundle the Java service and Tauri client:
 
@@ -13,73 +13,51 @@ Document Organizer utilizes a multi-step builder script to bundle the Java servi
    - **Cross-Platform (Node.js):** `node builder/build.js`
    - **Windows:** `.\build.bat` (calls `builder/build.bat`)
    - **macOS/Linux:** `./build.sh` (calls `builder/build.sh`)
-3. **Compilation Pipeline:**
-   - Maven compiles `backend/pom.xml` and packages the backend jar (e.g., `document-organizer-1.0.21-SNAPSHOT.jar`).
-   - Node builds React frontend static files.
-   - Cargo compiles the Tauri native desktop wrapper, embedding the frontend assets and backend binary dependencies into the native executable.
-   - Generates native platform installers (e.g., `.msi` for Windows, `.dmg` for macOS, `.deb` for Linux).
+3. **Code Signing (Windows):**
+   Run `PowerShell -ExecutionPolicy Bypass -File .\builder\setup-cert.ps1` to generate a local self-signed certificate and update `frontend/src-tauri/tauri.conf.json`.
 
 ---
 
-## Code Signing & Certificate Configuration (Windows)
+## 2. Optional Deployment Topologies (`deployments/`)
 
-Windows Defender/SmartScreen flags unsigned executable binaries. Tauri requires a developer certificate for production packaging:
-
-1. Open PowerShell as Administrator.
-2. Run the certificate setup script:
-   ```powershell
-   PowerShell -ExecutionPolicy Bypass -File .\builder\setup-cert.ps1
-   ```
-3. **Actions Performed:**
-   - Generates a local self-signed Code Signing Certificate in the User Personal Store.
-   - Exports the certificate as `certs/developer.pfx` (secured with standard password `patra123`).
-   - Automatically writes the certificate thumbprint signature to `frontend/src-tauri/tauri.conf.json`.
-
-*Note: For official workstation distribution, import the generated PFX file to the Trusted Root Certification Authorities list on target machines, or sign the application using a commercial Certificate Authority (CA).*
-
----
-
-## Supported Operating Environments
-
-- **Windows:** Windows 10 & 11 (Supports x86_64, ARM64 builds via WiX Toolset).
-- **macOS:** macOS 10.15 (Catalina) and newer (Supports Apple Silicon and Intel x86_64 architectures).
-- **Linux:** Ubuntu, Debian, Fedora, Arch Linux (Outputs `.deb` and `AppImage` formats).
-
----
-
-## Scalability Topologies
-
-While Document Organizer is configured for local-first standalone workstations, its decoupled architecture supports multiple scaling paths:
-
-### 1. Standalone Desktop Deployment (Default)
-- **Deployment:** Installed directly on a workstation.
-- **Data storage:** SQLite file `file_metadata.db` and the `organized/` folder tree reside entirely on the local disk.
-- **Pros:** Zero configuration, maximum security/privacy, offline accessibility.
-
-### 2. Shared Network Storage (Local LAN)
-- **Deployment:** Document Organizer is installed on several computers connected to the same Local Area Network.
-- **Configuration:**
-  - Map the database path in `backend/src/main/resources/application.yml` to a shared network path:
-    ```yaml
-    spring:
-      datasource:
-        url: jdbc:sqlite://[NetworkSharePath]/file_metadata.db
-    ```
-  - Map the ingestion root directory to the same mapped network share.
-- **Pros:** Unified index across several local computers.
-- **Cons:** SQLite lock contentions can occur if multiple users perform concurrent document writes.
-
-### 3. Centrally Hosted Local Intranet Server
-- **Deployment:** The Spring Boot backend runs on a dedicated server connected to the intranet. The React client runs in standard web browsers.
-- **Architecture Flow:**
-  - Build the React UI for standard web server environments using `npm run build` in the `frontend` folder.
-  - Deploy the compiled HTML/CSS/JS frontend to a web server (e.g., Nginx or Apache).
-  - Configure the frontend's API client endpoints to point to the central server's port `8080`.
-- **Database Scaling:** If write traffic scales, update the backend datasource settings in `application.yml` to point to a central PostgreSQL database instead of SQLite:
-  ```yaml
-  spring:
-    datasource:
-      url: jdbc:postgresql://localhost:5432/document-organizer
-      driver-class-name: org.postgresql.Driver
+### A. Docker Container (`deployments/docker/`)
+- Multi-stage `Dockerfile.backend` (Maven + Temurin JRE 17 Alpine, non-root user, `/api/health` check).
+- Multi-stage `Dockerfile.frontend` (Node 18 build -> Nginx Alpine with `/api/`, `/actuator/`, and `/progress` WebSocket reverse proxy).
+- Run locally:
+  ```bash
+  docker compose -f deployments/docker/docker-compose.yml up -d --build
   ```
-  Spring Data JPA automatically translates mapping queries to PostgreSQL format, allowing dozens of concurrent uploads.
+
+### B. Kubernetes Pod (`deployments/kubernetes/`)
+- Includes `namespace.yaml`, `configmap.yaml`, `pvc.yaml`, `backend-deployment.yaml` (with `/actuator/health/liveness` & `/actuator/health/readiness` probes), `frontend-deployment.yaml`, `ingress.yaml`, and `kustomization.yaml`.
+- Apply with:
+  ```bash
+  kubectl apply -k deployments/kubernetes/
+  ```
+
+### C. Cloud Server (`deployments/cloud-server/`)
+- Automated Linux VM provisioning via `cloud-init.yaml`, `document-organizer.service` (systemd), `nginx-reverse-proxy.conf` (HTTPS/WebSocket), `.env.production.example`, and `deploy.sh`.
+
+### D. Serverless (`deployments/serverless/`)
+- `Dockerfile.lambda` packages Spring Boot 3 with AWS Lambda Web Adapter (`AWS_LWA_READINESS_CHECK_PATH=/api/health`).
+- `template.yaml` (AWS SAM), `serverless.yml`, and `vercel.json` (edge SPA frontend).
+
+### E. Separate WinUI 3 Native Desktop App (`deployments/winui3/`)
+- Dedicated Windows App SDK (WinUI 3, .NET 8, C# / XAML) client with Mica backdrop, separate from Tauri.
+- Publish standalone `.exe`:
+  ```powershell
+  dotnet publish deployments/winui3/DocumentOrganizer.WinUI3/DocumentOrganizer.WinUI3.csproj -c Release -r win-x64 -p:PublishSingleFile=true --self-contained true
+  ```
+
+### F. Native Android App in Kotlin (`deployments/android-kotlin/`)
+- Jetpack Compose + Material 3 Android application targeting API 26–34 (`minSdk = 26`).
+- Build APK / AAB:
+  ```bash
+  cd deployments/android-kotlin && ./gradlew assembleRelease
+  ```
+
+---
+
+## 3. Database Scaling Guidelines
+- **Standalone / Single-Pod:** SQLite (`file_metadata.db`) requires zero external database setup.
+- **Multi-Replica / Cloud Scale:** Set `SPRING_DATASOURCE_URL` (and `SPRING_DATASOURCE_USERNAME` / `PASSWORD`) to a managed PostgreSQL instance; `DocumentOrganizerApplication` respects externally supplied datasource properties automatically.

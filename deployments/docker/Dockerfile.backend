@@ -1,0 +1,34 @@
+# Multi-stage Dockerfile for Document Organizer Spring Boot Backend
+FROM maven:3.9.6-eclipse-temurin-17-alpine AS build
+WORKDIR /workspace
+
+COPY app.config.json ./app.config.json
+COPY backend/pom.xml ./backend/pom.xml
+RUN mvn -f backend/pom.xml dependency:go-offline -B
+
+COPY backend/src ./backend/src
+RUN mvn -f backend/pom.xml clean package -DskipTests -B
+
+FROM eclipse-temurin:17-jre-alpine AS runtime
+WORKDIR /app
+
+# Create non-root user and persistent data directory
+RUN addgroup -S docorg && adduser -S docorg -G docorg \
+    && mkdir -p /data/.documentorganizer/organized /data/.documentorganizer/uploads /data/.documentorganizer/backups \
+    && chown -R docorg:docorg /data /app
+
+COPY --from=build /workspace/app.config.json ./app.config.json
+COPY --from=build /workspace/backend/target/document-organizer-*.jar ./app.jar
+
+USER docorg
+
+ENV HOME=/data
+ENV SPRING_DATASOURCE_URL=jdbc:sqlite:/data/.documentorganizer/file_metadata.db
+ENV JAVA_OPTS="-XX:+UseG1GC -Xmx512m"
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD wget -qO- http://localhost:8080/api/health || exit 1
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

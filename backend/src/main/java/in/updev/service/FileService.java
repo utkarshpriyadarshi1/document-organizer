@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import in.updev.config.StorageConfig;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -21,6 +22,9 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Service managing file persistence, layout organization, hashing, and deduplication.
+ */
 @Service
 public class FileService {
 
@@ -147,10 +151,20 @@ public class FileService {
         return fileMetadataRepository.findById(id);
     }
 
+    /**
+     * Compute SHA-256 hash using an 8KB streaming buffer.
+     * Prevents large heap memory allocations and JVM OutOfMemoryErrors.
+     */
     private String generateFileHash(Path path) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        byte[] fileBytes = Files.readAllBytes(path);
-        byte[] hash = digest.digest(fileBytes);
+        try (InputStream is = Files.newInputStream(path)) {
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = is.read(buffer)) != -1) {
+                digest.update(buffer, 0, bytesRead);
+            }
+        }
+        byte[] hash = digest.digest();
         StringBuilder hexString = new StringBuilder();
         for (byte b : hash) {
             hexString.append(String.format("%02x", b));

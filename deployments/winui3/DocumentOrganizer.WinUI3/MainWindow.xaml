@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="DocumentOrganizer.WinUI3.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Document Organizer — WinUI 3 Native Client">
+
+    <NavigationView
+        x:Name="NavView"
+        PaneDisplayMode="Left"
+        IsBackButtonVisible="Collapsed"
+        IsSettingsVisible="False"
+        SelectionChanged="NavView_SelectionChanged">
+
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Welcome" Tag="welcome" Icon="Home" IsSelected="True" />
+            <NavigationViewItem Content="Search Index" Tag="search" Icon="Find" />
+            <NavigationViewItem Content="Health &amp; Metrics" Tag="health" Icon="Diagnostic" />
+            <NavigationViewItem Content="Plans &amp; Pricing" Tag="pricing" Icon="Shop" />
+        </NavigationView.MenuItems>
+
+        <Grid Padding="28" RowSpacing="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Status Banner -->
+            <Border Grid.Row="0" Background="#1E293B" CornerRadius="12" Padding="16">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBlock Text="Document Organizer WinUI 3" FontSize="20" FontWeight="Bold" />
+                    <TextBlock x:Name="ConnectionStatusText" Text="Checking backend..." Foreground="#94A3B8" VerticalAlignment="Center" />
+                    <Button Content="Sync Backend" Click="SyncButton_Click" />
+                </StackPanel>
+            </Border>
+
+            <!-- Welcome Panel -->
+            <ScrollViewer x:Name="WelcomePanel" Grid.Row="1">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Store once, find anytime" FontSize="28" FontWeight="Bold" />
+                    <TextBlock Text="Native Windows App SDK (WinUI 3) client connected to your local Spring Boot + SQLite archive." TextWrapping="Wrap" Foreground="#94A3B8" />
+                    <InfoBar IsOpen="True" Severity="Informational" Title="Hybrid Architecture" Message="Runs independently alongside the Tauri desktop shell against http://localhost:8080." />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Search Panel -->
+            <Grid x:Name="SearchPanel" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+                    <TextBox x:Name="SearchInput" Width="360" PlaceholderText="Search filenames or descriptions..." />
+                    <Button Content="Search" Click="SearchButton_Click" />
+                </StackPanel>
+                <ListView x:Name="FilesListView" Grid.Row="1">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Padding="8" Spacing="2">
+                                <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Category}" FontSize="12" Foreground="#818CF8" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+
+            <!-- Health & Metrics Panel -->
+            <StackPanel x:Name="HealthPanel" Grid.Row="1" Visibility="Collapsed" Spacing="12">
+                <TextBlock Text="Application Health &amp; Telemetry" FontSize="22" FontWeight="Bold" />
+                <TextBlock x:Name="HealthSummaryText" Text="Loading metrics..." FontFamily="Consolas" />
+            </StackPanel>
+
+            <!-- Pricing Panel -->
+            <ScrollViewer x:Name="PricingPanel" Grid.Row="1" Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Plans &amp; Pricing Tiers" FontSize="22" FontWeight="Bold" />
+                    <ListView x:Name="TiersListView">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Padding="10" Spacing="4">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding Tagline}" Foreground="#94A3B8" />
+                                    <TextBlock FontWeight="SemiBold">
+                                        <Run Text="$" /><Run Text="{Binding MonthlyPriceUsd}" /><Run Text=" / month" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </NavigationView>
+</Window>

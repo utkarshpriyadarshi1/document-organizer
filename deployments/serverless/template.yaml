@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Document Organizer - Serverless Backend (AWS Lambda + API Gateway + S3)
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 1024
+
+Resources:
+  DocumentOrganizerApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - HEAD
+          - OPTIONS
+        AllowHeaders:
+          - "*"
+
+  DocumentOrganizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures:
+        - x86_64
+      Environment:
+        Variables:
+          HOME: /tmp
+          SPRING_DATASOURCE_URL: jdbc:sqlite:/tmp/.documentorganizer/file_metadata.db
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DocumentOrganizerApi
+            Path: /{proxy+}
+            Method: ANY
+    Metadata:
+      Dockerfile: deployments/serverless/Dockerfile.lambda
+      DockerContext: ../..
+      DockerTag: latest
+
+  DocumentArchiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+Outputs:
+  ApiEndpoint:
+    Description: Serverless API Gateway Endpoint URL
+    Value: !Sub "https://${DocumentOrganizerApi}.execute-api.${AWS::Region}.amazonaws.com"
+  ArchiveBucketName:
+    Description: S3 Bucket for Document Artifacts
+    Value: !Ref DocumentArchiveBucket

@@ -1,0 +1,21 @@
+#cloud-config
+# Automated Cloud VM Provisioning (Ubuntu 22.04 / 24.04 on AWS EC2, Azure VM, GCP Compute, DigitalOcean)
+package_update: true
+package_upgrade: true
+
+packages:
+  - openjdk-17-jre-headless
+  - nginx
+  - certbot
+  - python3-certbot-nginx
+  - ufw
+
+runcmd:
+  - useradd --system --create-home --home-dir /var/lib/document-organizer --shell /usr/sbin/nologin docorg || true
+  - mkdir -p /opt/document-organizer /var/www/document-organizer /var/lib/document-organizer/.documentorganizer
+  - chown -R docorg:docorg /opt/document-organizer /var/lib/document-organizer
+  - ufw allow OpenSSH
+  - ufw allow 'Nginx Full'
+  - ufw --force enable
+  - systemctl enable nginx
+  - systemctl restart nginx

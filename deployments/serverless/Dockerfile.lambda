@@ -1,0 +1,27 @@
+# AWS Lambda Container Image using AWS Lambda Web Adapter
+# Runs Spring Boot 3 REST API serverlessly without altering controller signatures.
+FROM maven:3.9.6-eclipse-temurin-17-alpine AS build
+WORKDIR /workspace
+
+COPY app.config.json ./app.config.json
+COPY backend/pom.xml ./backend/pom.xml
+RUN mvn -f backend/pom.xml dependency:go-offline -B
+
+COPY backend/src ./backend/src
+RUN mvn -f backend/pom.xml clean package -DskipTests -B
+
+FROM eclipse-temurin:17-jre-alpine AS runtime
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.8.4 /lambda-adapter /opt/extensions/lambda-adapter
+
+WORKDIR /var/task
+COPY --from=build /workspace/app.config.json ./app.config.json
+COPY --from=build /workspace/backend/target/document-organizer-*.jar ./app.jar
+
+ENV PORT=8080
+ENV AWS_LWA_READINESS_CHECK_PATH=/api/health
+ENV AWS_LWA_INVOKE_MODE=buffered
+ENV HOME=/mnt/efs
+ENV SPRING_DATASOURCE_URL=jdbc:sqlite:/mnt/efs/.documentorganizer/file_metadata.db
+
+EXPOSE 8080
+CMD ["java", "-XX:+TieredCompilation", "-XX:TieredStopAtLevel=1", "-Xmx512m", "-jar", "/var/task/app.jar"]

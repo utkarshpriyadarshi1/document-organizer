@@ -15,9 +15,15 @@ public class DocumentOrganizerApplication {
             appFolder.mkdirs();
         }
         
-        // Dynamically set spring datasource url property before spring boot starts
-        System.setProperty("spring.datasource.url", "jdbc:sqlite:" + appFolder.getAbsolutePath() + "/file_metadata.db");
-        System.out.println(">>> Set datasource URL: " + System.getProperty("spring.datasource.url"));
+        // Dynamically set spring datasource url property only when not externally overridden
+        String existingUrl = System.getProperty("spring.datasource.url");
+        String envUrl = System.getenv("SPRING_DATASOURCE_URL");
+        if ((existingUrl == null || existingUrl.isBlank()) && (envUrl == null || envUrl.isBlank())) {
+            System.setProperty("spring.datasource.url", "jdbc:sqlite:" + appFolder.getAbsolutePath() + "/file_metadata.db");
+            System.out.println(">>> Set datasource URL: " + System.getProperty("spring.datasource.url"));
+        } else {
+            System.out.println(">>> Using externally configured datasource URL.");
+        }
     }
 
     public static void main(String[] args) {

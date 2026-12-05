@@ -1,0 +1,23 @@
+[Unit]
+Description=Document Organizer Spring Boot Backend Service
+After=network.target
+
+[Service]
+Type=simple
+User=docorg
+Group=docorg
+WorkingDirectory=/opt/document-organizer
+EnvironmentFile=/opt/document-organizer/.env.production
+ExecStart=/usr/bin/java -XX:+UseG1GC -Xmx768m -jar /opt/document-organizer/app.jar
+Restart=always
+RestartSec=10
+SuccessExitStatus=143
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/document-organizer
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,52 @@
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.backend
+    container_name: document-organizer-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:sqlite:/data/.documentorganizer/file_metadata.db
+      - JAVA_OPTS=-XX:+UseG1GC -Xmx512m
+    volumes:
+      - docorg_data:/data/.documentorganizer
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.frontend
+    container_name: document-organizer-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional PostgreSQL profile for multi-user scale:
+  # docker compose --profile postgres up -d
+  postgres:
+    image: postgres:16-alpine
+    container_name: document-organizer-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: document_organizer
+      POSTGRES_USER: docorg
+      POSTGRES_PASSWORD: changeme
+    ports:
+      - "5432:5432"
+    volumes:
+      - docorg_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  docorg_data:
+  docorg_pg:
